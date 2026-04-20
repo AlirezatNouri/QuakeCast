@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>QuakeCast</title>
+    <link rel="preconnect" href="https://unpkg.com">
+    <link rel="preconnect" href="https://tile.openstreetmap.org">
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIINfQ02Kx4M99MkVYH5rbQltA9G3uP6Q4k="
+      crossorigin=""
+    >
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="map-stage" aria-label="Live earthquake map">
+        <div id="map" class="map"></div>
+        <div class="map-topbar">
+          <div>
+            <p class="eyebrow">USGS live global feed</p>
+            <h1>QuakeCast</h1>
+          </div>
+          <div class="refresh-panel">
+            <span id="feedStatus">Loading live data</span>
+            <button id="refreshButton" type="button">Refresh</button>
+          </div>
+        </div>
+        <form class="controls" aria-label="Earthquake filters">
+          <label>
+            Feed window
+            <select id="feedWindow">
+              <option value="day">Past 24 hours</option>
+              <option value="week" selected>Past 7 days</option>
+              <option value="month">Past 30 days</option>
+            </select>
+          </label>
+          <label>
+            Minimum magnitude
+            <input id="minMagnitude" type="range" min="0" max="7" step="0.5" value="2.5">
+            <output id="minMagnitudeValue">2.5+</output>
+          </label>
+          <label>
+            Region search
+            <input id="regionSearch" type="search" placeholder="Japan, Chile, Alaska">
+          </label>
+        </form>
+      </section>
+
+      <section class="dashboard" aria-label="Earthquake dashboard">
+        <article class="notice">
+          <strong>Forecasts are probabilistic, not predictions.</strong>
+          Earthquakes cannot be predicted with high accuracy. This tool ranks near-term seismic risk using recent activity, magnitude energy, depth, clustering, and aftershock decay.
+        </article>
+
+        <section class="stats-grid" aria-label="Live summary">
+          <article>
+            <span>Events</span>
+            <strong id="eventCount">--</strong>
+          </article>
+          <article>
+            <span>Strongest</span>
+            <strong id="strongestEvent">--</strong>
+          </article>
+          <article>
+            <span>Shallow events</span>
+            <strong id="shallowCount">--</strong>
+          </article>
+          <article>
+            <span>Updated</span>
+            <strong id="lastUpdated">--</strong>
+          </article>
+        </section>
+
+        <section class="content-grid">
+          <article class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">AI risk model</p>
+              <h2>Highest near-term risk zones</h2>
+            </div>
+            <div id="riskZones" class="risk-list"></div>
+          </article>
+
+          <article class="panel">
+            <div class="panel-heading">
+              <p class="eyebrow">Live events</p>
+              <h2>Recent earthquakes</h2>
+            </div>
+            <div id="eventList" class="event-list"></div>
+          </article>
+        </section>
+
+        <section class="model-band" aria-label="Model explanation">
+          <div>
+            <p class="eyebrow">Model inputs</p>
+            <h2>How the score is produced</h2>
+          </div>
+          <div class="model-steps">
+            <span>Recency-weighted event density</span>
+            <span>Magnitude energy release</span>
+            <span>Shallow-depth emphasis</span>
+            <span>Aftershock decay near M5+ events</span>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script src="app.js"></script>
+  </body>
+</html>
