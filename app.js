@@ -123,7 +123,7 @@ function selectArea(latlng) {
   map.closePopup();
   render();
   // Zoom in so the 100 km circle is actually visible.
-  map.flyToBounds(L.latLng(latlng).toBounds(AREA_RADIUS_KM * 2000 * 1.6), { duration: 0.9, maxZoom: 8 });
+  map.flyToBounds(wrapped.toBounds(AREA_RADIUS_KM * 2000 * 1.6), { duration: 0.9, maxZoom: 8 });
 }
 
 function clearSelection() {
@@ -146,6 +146,9 @@ function mostCommonPlace(events) {
 /* ---------- Loading ---------- */
 async function loadEarthquakes() {
   const feed = FEEDS[el.feedWindow.value];
+  // Only the newest request may update the page (a slow older one is ignored).
+  const requestId = (state.requestId = (state.requestId ?? 0) + 1);
+  const isStale = () => requestId !== state.requestId;
   setStatus("loading", "Listening for the latest quakes…");
   el.refreshButton.disabled = true;
 
@@ -153,6 +156,7 @@ async function loadEarthquakes() {
     const response = await fetch(feed.url, { cache: "no-store" });
     if (!response.ok) throw new Error(`USGS replied with status ${response.status}`);
     const data = await response.json();
+    if (isStale()) return;
 
     state.events = data.features
       .filter((f) => Array.isArray(f.geometry?.coordinates) && f.geometry.coordinates.length >= 2)
@@ -164,10 +168,11 @@ async function loadEarthquakes() {
     setStatus("ok", `Live from USGS · ${feed.label}`);
     render();
   } catch (error) {
+    if (isStale()) return;
     setStatus("error", "Couldn't reach USGS right now");
     el.eventList.innerHTML = emptyState("We couldn't load the earthquake feed.", `${escapeHtml(error.message)}. We'll try again in a minute, or press Refresh.`);
   } finally {
-    el.refreshButton.disabled = false;
+    if (!isStale()) el.refreshButton.disabled = false;
   }
 }
 
@@ -209,6 +214,8 @@ function popupHtml(event) {
 }
 
 function renderMap(events) {
+  // Rebuilding markers closes their popups, so remember which one was open.
+  const openId = [...state.markers].find(([, m]) => m.isPopupOpen())?.[0] ?? null;
   markerLayer.clearLayers();
   state.markers.clear();
 
@@ -243,6 +250,13 @@ function renderMap(events) {
       .addTo(markerLayer);
     state.markers.set(event.id, marker);
   });
+
+  const reopen = openId && state.markers.get(openId);
+  if (reopen) {
+    reopen.getPopup().options.autoPan = false; // don't yank the map on a refresh
+    reopen.openPopup();
+    reopen.getPopup().options.autoPan = true;
+  }
 }
 
 function renderSelectionShape(visible) {
@@ -372,9 +386,16 @@ function renderList(events) {
     return;
   }
 
+  // Re-rendering replaces the buttons, so keep keyboard focus on the same quake.
+  const focusedCardId = el.eventList.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+
   const limit = sel ? MAX_LIST_SELECTED : MAX_LIST;
   el.eventList.innerHTML = events.slice(0, limit).map(eventTemplate).join("") +
     (count > limit ? `<p class="empty">Showing the ${limit} most recent of ${count.toLocaleString()}.</p>` : "");
+
+  if (focusedCardId) {
+    el.eventList.querySelector(`.event[data-id="${CSS.escape(focusedCardId)}"]`)?.focus({ preventScroll: true });
+  }
 }
 
 function eventTemplate(event) {
@@ -400,12 +421,14 @@ function focusEvent(id) {
   state.focusedId = id;
   render();
 
-  const marker = state.markers.get(id);
-  if (!marker) return;
+  if (!state.markers.has(id)) return;
   const { lat, lon } = coords(event);
   const target = L.latLng(lat, lon);
 
   const finish = () => {
+    // Look the marker up again: a refresh during the flight rebuilds markers.
+    const marker = state.markers.get(id);
+    if (!marker || state.focusedId !== id) return;
     marker.bringToFront();
     marker.openPopup();
     const path = marker.getElement();
