@@ -10,6 +10,11 @@ QuakeCast is a client-side earthquake monitoring dashboard that visualizes live 
 - Minimum magnitude slider and region text search
 - Live summary cards for event count, strongest event, shallow events, and latest update
 - Risk zone scoring based on recency, magnitude energy, depth, clustering, and aftershock weighting
+- Click a dot on the map to list every quake at that place
+- Click anywhere else on the map to list quakes within 100 km (the map zooms to the circle)
+- Click a quake in the list to fly to it on the map, with a pulse and an info bubble
+- "Show all" chip or the Esc key clears the selection
+- Warm, light design with plain-language wording
 - Responsive layout for desktop and mobile
 
 ## Tech Stack
@@ -26,8 +31,11 @@ QuakeCast is a client-side earthquake monitoring dashboard that visualizes live 
 ```text
 .
 |-- index.html   # App layout and UI structure
-|-- styles.css   # Visual design, layout, and Leaflet fallback styles
-|-- app.js       # Feed loading, filtering, rendering, and risk scoring
+|-- styles.css   # Visual design and layout
+|-- config.js    # Optional CARTO map key
+|-- geo.js       # Small pure helpers (place names, distances, relative times)
+|-- app.js       # Feed loading, filtering, selection, rendering, risk scoring
+|-- tests/       # Node tests for geo.js (run: node --test tests/geo.test.js)
 ```
 
 ## How It Works
@@ -56,6 +64,22 @@ The risk score combines:
 
 This is a heuristic visualization model, not a real earthquake prediction system.
 
+## Map Key (optional)
+
+The earthquake data from USGS is free and needs **no key**.
+
+The background map can use CARTO's "Voyager" tiles, which need a free key:
+
+1. Request one at <https://carto.com/basemaps/apikey> (free for personal, research and teaching use).
+2. Paste it into `config.js`:
+
+   ```js
+   window.QUAKECAST_CONFIG = { CARTO_API_KEY: "your-key-here" };
+   ```
+
+Without a key the app uses OpenStreetMap tiles instead, so the map always works.
+Note that anything in `config.js` is visible to visitors, which is normal for browser map keys.
+
 ## Running Locally
 
 This is a static frontend app, so you can run it with any simple local server.
@@ -81,16 +105,14 @@ npx serve .
 ## Data Sources
 
 - USGS earthquake GeoJSON feeds: `https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php`
-- CARTO basemap tiles
-- OpenStreetMap attribution data
+- CARTO basemap tiles (with a key) or OpenStreetMap tiles (without)
 
 ## Notes
 
 - The app fetches live data directly in the browser.
 - It refreshes automatically every 60 seconds.
 - The map displays up to 900 filtered events at a time for performance.
-- Leaflet CDN assets are used directly from `unpkg`.
-- `styles.css` includes fallback layout rules so the map remains usable if Leaflet CSS does not load correctly.
+- Leaflet CDN assets are used directly from `unpkg`, with integrity hashes.
 
 ## Disclaimer
 
