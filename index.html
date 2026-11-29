@@ -3,115 +3,144 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>QuakeCast</title>
+    <title>QuakeCast · What the Earth has been up to</title>
+    <meta name="description" content="A calm, friendly look at the world's latest earthquakes, live from the USGS.">
     <link rel="preconnect" href="https://unpkg.com">
-    <link rel="preconnect" href="https://tile.openstreetmap.org">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap">
     <link
       rel="stylesheet"
       href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIINfQ02Kx4M99MkVYH5rbQltA9G3uP6Q4k="
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
       crossorigin=""
     >
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
-    <main class="app-shell">
-      <section class="map-stage" aria-label="Live earthquake map">
-        <div id="map" class="map"></div>
-        <div class="map-topbar">
-          <div>
-            <p class="eyebrow">USGS live global feed</p>
-            <h1>QuakeCast</h1>
-          </div>
-          <div class="refresh-panel">
-            <span id="feedStatus">Loading live data</span>
-            <button id="refreshButton" type="button">Refresh</button>
-          </div>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <div>
+          <h1>QuakeCast</h1>
+          <p class="tagline">What the Earth has been up to lately</p>
         </div>
-        <form class="controls" aria-label="Earthquake filters">
-          <label>
-            Feed window
+      </div>
+      <div class="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="feedStatus" aria-live="polite">Listening for the latest quakes…</span>
+        <button id="refreshButton" class="button" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <main class="page">
+      <section class="map-card" aria-label="Earthquake map">
+        <form class="filters" aria-label="Filters" onsubmit="return false">
+          <label class="field">
+            <span>Show quakes from</span>
             <select id="feedWindow">
-              <option value="day">Past 24 hours</option>
-              <option value="week" selected>Past 7 days</option>
-              <option value="month">Past 30 days</option>
+              <option value="day">the past day</option>
+              <option value="week" selected>the past week</option>
+              <option value="month">the past month</option>
             </select>
           </label>
-          <label>
-            Minimum magnitude
+          <label class="field field-range">
+            <span>At least magnitude <output id="minMagnitudeValue">2.5+</output></span>
             <input id="minMagnitude" type="range" min="0" max="7" step="0.5" value="2.5">
-            <output id="minMagnitudeValue">2.5+</output>
           </label>
-          <label>
-            Region search
-            <input id="regionSearch" type="search" placeholder="Japan, Chile, Alaska">
+          <label class="field">
+            <span>Search a place</span>
+            <input id="regionSearch" type="search" placeholder="Try Japan, Chile or Alaska" autocomplete="off">
           </label>
         </form>
+
+        <div class="map-wrap">
+          <div id="map" class="map"></div>
+          <p class="map-hint">Click a dot to see that place, or anywhere on the map to look within 100&nbsp;km.</p>
+          <div class="legend" aria-label="Magnitude colours">
+            <span><i style="--c: var(--mag-1)"></i>Under 3</span>
+            <span><i style="--c: var(--mag-2)"></i>3 – 4.5</span>
+            <span><i style="--c: var(--mag-3)"></i>4.5 – 6</span>
+            <span><i style="--c: var(--mag-4)"></i>6 and up</span>
+          </div>
+        </div>
       </section>
 
-      <section class="dashboard" aria-label="Earthquake dashboard">
-        <article class="notice">
-          <strong>Forecasts are probabilistic, not predictions.</strong>
-          Earthquakes cannot be predicted with high accuracy. This tool ranks near-term seismic risk using recent activity, magnitude energy, depth, clustering, and aftershock decay.
+      <p class="notice">
+        <strong>A gentle reminder:</strong> nobody can predict earthquakes. QuakeCast simply shows where the
+        ground has been busy lately, so you can see the patterns for yourself.
+      </p>
+
+      <section class="stats" aria-label="At a glance">
+        <article class="stat">
+          <span class="stat-label">Earthquakes</span>
+          <strong id="eventCount">–</strong>
+          <span class="stat-note">matching your filters</span>
+        </article>
+        <article class="stat">
+          <span class="stat-label">Strongest</span>
+          <strong id="strongestEvent">–</strong>
+          <span class="stat-note" id="strongestPlace">&nbsp;</span>
+        </article>
+        <article class="stat">
+          <span class="stat-label">Near the surface</span>
+          <strong id="shallowCount">–</strong>
+          <span class="stat-note">70 km deep or less, usually felt more</span>
+        </article>
+        <article class="stat">
+          <span class="stat-label">Most recent</span>
+          <strong id="lastUpdated">–</strong>
+          <span class="stat-note">Felt it? Most quakes under M3 go unnoticed.</span>
+        </article>
+      </section>
+
+      <section class="columns">
+        <article class="panel">
+          <header class="panel-head">
+            <h2>Where the ground is busiest</h2>
+            <p>Areas with the most recent, strongest and shallowest activity.</p>
+          </header>
+          <div id="riskZones" class="zone-list"></div>
         </article>
 
-        <section class="stats-grid" aria-label="Live summary">
-          <article>
-            <span>Events</span>
-            <strong id="eventCount">--</strong>
-          </article>
-          <article>
-            <span>Strongest</span>
-            <strong id="strongestEvent">--</strong>
-          </article>
-          <article>
-            <span>Shallow events</span>
-            <strong id="shallowCount">--</strong>
-          </article>
-          <article>
-            <span>Updated</span>
-            <strong id="lastUpdated">--</strong>
-          </article>
-        </section>
-
-        <section class="content-grid">
-          <article class="panel">
-            <div class="panel-heading">
-              <p class="eyebrow">AI risk model</p>
-              <h2>Highest near-term risk zones</h2>
+        <article class="panel" id="eventsPanel">
+          <header class="panel-head">
+            <div class="panel-title-row">
+              <h2 id="listTitle">Latest earthquakes</h2>
+              <button id="clearSelection" class="chip" type="button" hidden>
+                <span aria-hidden="true">✕</span> Show all
+              </button>
             </div>
-            <div id="riskZones" class="risk-list"></div>
-          </article>
+            <p id="listSubtitle">Click one to find it on the map.</p>
+          </header>
+          <div id="eventList" class="event-list"></div>
+        </article>
+      </section>
 
-          <article class="panel">
-            <div class="panel-heading">
-              <p class="eyebrow">Live events</p>
-              <h2>Recent earthquakes</h2>
-            </div>
-            <div id="eventList" class="event-list"></div>
-          </article>
-        </section>
-
-        <section class="model-band" aria-label="Model explanation">
-          <div>
-            <p class="eyebrow">Model inputs</p>
-            <h2>How the score is produced</h2>
-          </div>
-          <div class="model-steps">
-            <span>Recency-weighted event density</span>
-            <span>Magnitude energy release</span>
-            <span>Shallow-depth emphasis</span>
-            <span>Aftershock decay near M5+ events</span>
-          </div>
-        </section>
+      <section class="explainer" aria-label="How we rank areas">
+        <h2>How we rank areas</h2>
+        <p>We split the world into squares about 500&nbsp;km wide and give each one a score out of 100 based on:</p>
+        <ol class="steps">
+          <li><strong>How recent</strong><span>Newer quakes count for more; older ones fade over a few days.</span></li>
+          <li><strong>How strong</strong><span>Bigger quakes release far more energy, so they weigh more.</span></li>
+          <li><strong>How deep</strong><span>Shallow quakes are felt more at the surface, so they get a boost.</span></li>
+          <li><strong>Aftershocks</strong><span>Areas near a recent M5+ quake get extra weight for a few days.</span></li>
+        </ol>
       </section>
     </main>
+
+    <footer class="footer">
+      Data from the <a href="https://earthquake.usgs.gov/earthquakes/feed/" target="_blank" rel="noopener">USGS Earthquake Hazards Program</a>,
+      refreshed every minute. Map © OpenStreetMap contributors.
+    </footer>
 
     <script
       src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
       integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
       crossorigin=""
     ></script>
+    <script src="config.js"></script>
+    <script src="geo.js"></script>
     <script src="app.js"></script>
   </body>
 </html>
